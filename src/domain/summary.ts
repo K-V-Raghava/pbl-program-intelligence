@@ -267,7 +267,9 @@ export function buildSummary(
         tone: "neutral",
       });
     }
-    const closing = grantInput.grants.filter((g) => g.periodEnd.startsWith(f.month));
+    const closing = grantInput.grants.filter(
+      (g) => g.periodEnd.startsWith(f.month) && (!f.district || g.coveredDistricts.includes(f.district)),
+    );
     if (closing.length) {
       discussion.push({
         text: `${listJoin(closing.map((g) => g.grantName))} ${closing.length === 1 ? "closes" : "close"} this month with budget unspent. Agree the explanation for donors before the final reports.`,

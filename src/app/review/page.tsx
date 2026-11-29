@@ -8,7 +8,7 @@ export default function Page(props: PageProps<"/review">) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-4xl animate-pulse space-y-4" aria-busy="true" aria-label="Loading review summary">
+        <div className="mx-auto max-w-4xl animate-pulse space-y-4" aria-busy="true" aria-label="Loading review brief">
           <div className="h-8 w-96 rounded bg-surface-2" />
           <div className="h-20 rounded-xl bg-surface-2" />
           <div className="h-96 rounded-xl bg-surface-2" />

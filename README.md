@@ -25,7 +25,7 @@ npm run dev      # http://localhost:3000
 Other scripts:
 
 ```bash
-npm test             # 118 unit tests
+npm test             # 119 unit tests
 npm run typecheck
 npm run lint
 npm run build

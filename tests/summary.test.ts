@@ -52,6 +52,13 @@ describe("monthly review summary", () => {
     expect(aug).toMatch(/The August 2025 reports for Learning Support Grant AA, Learning Support Grant BB and Learning Support Grant CC need revision/);
   });
 
+  it("names only the closing grants that cover the selected district", () => {
+    const prompts = summary({ district: "District S" }).discussion.map((x) => x.text).join("\n");
+    expect(prompts).toMatch(/Learning Support Grant AA closes this month/);
+    expect(prompts).not.toMatch(/Grant BB/);
+    expect(summary({ district: "District AA" }).discussion.map((x) => x.text).join("\n")).not.toMatch(/closes? this month/);
+  });
+
   it("limits grant lines to grants covering the selected district", () => {
     const s = summary({ district: "District S" });
     expect(s.grants).toHaveLength(1);

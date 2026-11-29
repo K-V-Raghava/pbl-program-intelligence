@@ -26,7 +26,7 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
     input = await getGrantInputs();
   } catch (err) {
     if (err instanceof DataNotLoadedError) {
-      return <p className="text-sm text-ink-2">No data loaded yet. Run <code>npm run ingest</code>, then reload.</p>;
+      return <p className="text-sm text-ink-2">No data loaded. Run <code>npm run ingest</code>, then reload.</p>;
     }
     throw err;
   }
@@ -59,7 +59,6 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
     <div className="space-y-6">
       <header className="space-y-4">
         <div>
-          <p className="text-xs text-muted">Grant report</p>
           <h1 className="text-2xl font-semibold tracking-tight">
             {grant.grantName} <span className="font-normal text-ink-2">· {sheet.monthLabel}</span>
           </h1>
@@ -71,17 +70,6 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
         <StatusStrip sheet={sheet} />
       </header>
 
-      {sheet.caveats.length > 0 && (
-        <div className="rounded-lg border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-ink-2">
-          <p className="mb-1 font-medium text-ink">Data notes for this report</p>
-          <ul className="list-disc space-y-0.5 pl-4">
-            {sheet.caveats.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       <section aria-label="Outcomes" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <OutcomeTiles sheet={sheet} />
       </section>
@@ -91,12 +79,12 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
         <div className="space-y-6">
           <DistrictCard sheet={sheet} />
           <MilestoneCard sheet={sheet} />
+          {draftCheck && sheet.report && <DraftCheckCard draft={sheet.report.draftReportText} result={draftCheck} />}
         </div>
       </div>
 
       <FinanceCard sheet={sheet} />
       <EvidenceCard sheet={sheet} />
-      {draftCheck && sheet.report && <DraftCheckCard draft={sheet.report.draftReportText} result={draftCheck} />}
     </div>
   );
 }
@@ -126,12 +114,12 @@ function StatusStrip({ sheet }: { sheet: FactSheet }) {
       )}
       <span className="flex items-center gap-2" title={recon.map((c) => `${c.label}: reported ${c.reported}, computed ${c.computed}`).join("\n")}>
         <span className="text-xs text-muted">Reconciliation</span>
-        <span className={`font-medium ${ok ? "text-delta-up" : "text-delta-down"}`}>
+        <span className={`font-medium ${recon.length === 0 ? "text-muted" : ok ? "text-delta-up" : "text-delta-down"}`}>
           {recon.length === 0
-            ? "No reported row to check"
+            ? "Nothing to check"
             : ok
-              ? `✓ All ${recon.length} reported figures match the school data`
-              : `✗ ${recon.filter((c) => !c.ok).length} of ${recon.length} reported figures differ`}
+              ? `✓ ${recon.length} of ${recon.length} figures match`
+              : `✗ ${recon.filter((c) => !c.ok).length} of ${recon.length} figures differ`}
         </span>
       </span>
     </div>
@@ -140,7 +128,7 @@ function StatusStrip({ sheet }: { sheet: FactSheet }) {
 
 function OutcomeTiles({ sheet }: { sheet: FactSheet }) {
   const k = sheet.kpis;
-  const vs = sheet.prevMonth ? `vs ${monthLabel(sheet.prevMonth, "short")}` : undefined;
+  const vs = sheet.prevMonth ? `vs ${monthLabel(sheet.prevMonth, "short").split(" ")[0]}` : undefined;
   const ind = Object.fromEntries(sheet.assessment.indicators.map((i) => [i.key, i]));
   return (
     <>
@@ -160,7 +148,7 @@ function OutcomeTiles({ sheet }: { sheet: FactSheet }) {
         delta={pp(ind.evidence.change)}
         deltaDirection={direction(ind.evidence.change)}
         deltaLabel={vs}
-        detail={`${int(k.evidenceSchools)} schools · ${pct(k.evidenceRateOfParticipating)} of those that ran PBL`}
+        detail={`${int(k.evidenceSchools)} schools`}
       />
       <KpiTile
         label="Attendance"
@@ -169,12 +157,12 @@ function OutcomeTiles({ sheet }: { sheet: FactSheet }) {
         delta={pp(ind.attendance.change)}
         deltaDirection={direction(ind.attendance.change)}
         deltaLabel={vs}
-        detail={`${int(k.attendedSessions)} of ${int(k.possibleSessions)} possible student-sessions`}
+        detail={`${int(k.attendedSessions)} of ${int(k.possibleSessions)} student-sessions`}
       />
       <KpiTile
         label="Students reached"
         value={int(k.studentsReached)}
-        detail={`of ${int(k.totalEnrolment)} enrolled in Classes 6–8 across ${int(k.totalSchools)} schools`}
+        detail={`of ${int(k.totalEnrolment)} enrolled`}
       />
     </>
   );
@@ -182,7 +170,7 @@ function OutcomeTiles({ sheet }: { sheet: FactSheet }) {
 
 function DistrictCard({ sheet }: { sheet: FactSheet }) {
   return (
-    <Card title="Covered districts" subtitle="Weakest attendance first">
+    <Card title="Covered districts" hint="Lowest attendance first">
       <table className="tabular w-full text-left text-sm">
         <thead>
           <tr className="border-b border-line text-xs text-muted">
@@ -219,16 +207,16 @@ function DistrictCard({ sheet }: { sheet: FactSheet }) {
 
 function MilestoneCard({ sheet }: { sheet: FactSheet }) {
   return (
-    <Card title="Milestones" subtitle="As recorded in the grant performance file">
+    <Card title="Milestones">
       {sheet.milestones.length === 0 ? (
-        <p className="text-sm text-ink-2">No milestones recorded for this month.</p>
+        <p className="text-sm text-ink-2">None recorded.</p>
       ) : (
         <ul className="space-y-2.5">
           {sheet.milestones.map((m) => (
             <li key={m.name} className="flex items-start justify-between gap-3 text-sm">
               <div>
                 <div className="font-medium">{m.name}</div>
-                <div className="text-xs text-muted">Owner: {m.ownerRole}</div>
+                <div className="text-xs text-muted">{m.ownerRole}</div>
               </div>
               <MilestoneStatus status={m.status} />
             </li>
@@ -247,11 +235,18 @@ function MilestoneStatus({ status }: { status: string }) {
 
 function FinanceCard({ sheet }: { sheet: FactSheet }) {
   const f = sheet.finance;
-  if (!f) return null;
+  if (!f) {
+    return (
+      <Card title="Finance utilisation">
+        <p className="text-sm text-ink-2">No finance rows for this month.</p>
+      </Card>
+    );
+  }
   return (
     <Card
       title="Finance utilisation"
-      subtitle={`Budget units (not currency). Cumulative figures recomputed from monthly spend; ${f.monthsElapsed} of ${f.monthsTotal} months elapsed.`}
+      subtitle={`Budget units · month ${f.monthsElapsed} of ${f.monthsTotal}`}
+      hint="Cumulative figures recomputed from monthly spend; linear spend plan assumed"
     >
       <div className="mb-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
@@ -268,15 +263,11 @@ function FinanceCard({ sheet }: { sheet: FactSheet }) {
             <div className="absolute -top-1 h-4.5 w-0.5 rounded bg-ink" style={{ left: `calc(${Math.min(100, f.totals.expectedRate * 100)}% - 1px)` }} />
           </div>
           <div className="mt-1.5 text-xs text-muted">
-            Marker: {pct(f.totals.expectedRate)} of the grant period elapsed (linear plan assumed) · {f.totals.variance < 0 ? "behind" : "ahead of"} plan by{" "}
-            {pp(Math.abs(f.totals.variance)).replace("+", "")}
+            {pct(f.totals.expectedRate)} of period elapsed · {pp(Math.abs(f.totals.variance)).replace("+", "")} {f.totals.variance < 0 ? "behind" : "ahead of"} plan
+            {f.notesContradicted && <span className="text-delta-down"> · file notes still say “Within plan”</span>}
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-4 text-sm sm:text-right">
-          <div>
-            <dt className="text-xs text-muted">This month</dt>
-            <dd className="tabular font-medium">{int(f.totals.monthlyUtilised)}</dd>
-          </div>
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:text-right">
           <div>
             <dt className="text-xs text-muted">Monthly spend</dt>
             <dd className="tabular font-medium">{f.burn.map((b) => int(b.units)).join(" → ")}</dd>
@@ -333,15 +324,12 @@ function FinanceCard({ sheet }: { sheet: FactSheet }) {
 
 function EvidenceCard({ sheet }: { sheet: FactSheet }) {
   return (
-    <Card
-      title="Linked evidence and media"
-      subtitle="Same grant, dated within the grant period up to this month, from a covered district or grant-wide. All assets are synthetic."
-    >
+    <Card title="Linked evidence" hint="Same grant, dated within the grant period up to this month, from a covered district or grant-wide">
       {sheet.evidence.length === 0 ? (
-        <p className="text-sm text-ink-2">No evidence assets are linked for {sheet.monthLabel}. The report says so instead of implying any.</p>
+        <p className="text-sm text-ink-2">No evidence linked for {sheet.monthLabel}.</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sheet.evidence.map(({ asset, scope, sameMonth }) => (
+          {sheet.evidence.map(({ asset, scope }) => (
             <li key={asset.recordId} className="overflow-hidden rounded-lg border border-line">
               <Image
                 src={`/evidence/${asset.relativePath}`}
@@ -351,18 +339,17 @@ function EvidenceCard({ sheet }: { sheet: FactSheet }) {
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                 className="aspect-[3/2] w-full bg-surface-2 object-cover"
               />
-              <div className="space-y-1.5 p-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="tabular font-semibold text-ink">{asset.recordId}</span>
-                  <span className="rounded border border-line px-1.5 py-px text-[10px] font-medium text-muted">Synthetic</span>
+              <div className="space-y-1 p-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-medium text-ink">{asset.title}</span>
+                  <span className="shrink-0 rounded border border-line px-1.5 py-px text-[10px] font-medium text-muted" title={asset.usageNote}>
+                    Synthetic
+                  </span>
                 </div>
-                <div className="font-medium text-ink">{asset.title}</div>
                 <div className="text-muted">
-                  {asset.recordType.replace("_", " ")} · {scope === "grant-wide" ? "grant-wide" : asset.district} · {monthLabel(asset.month, "short")}
-                  {!sameMonth && " (earlier month)"}
+                  <span className="tabular">{asset.recordId}</span> · {asset.recordType.replace("_", " ")} · {scope === "grant-wide" ? "grant-wide" : asset.district} ·{" "}
+                  {monthLabel(asset.month, "short")}
                 </div>
-                <p className="leading-relaxed text-ink-2">{asset.caption}</p>
-                <p className="text-muted italic">{asset.usageNote}</p>
               </div>
             </li>
           ))}
@@ -385,14 +372,15 @@ function ReportCard({ sheet, report, markdown, tools }: { sheet: FactSheet; repo
   return (
     <Card
       id="report-section"
-      title="Report-ready grant section"
+      title="Report section"
       subtitle={
-        <>
-          Written by{" "}
-          <span className="font-medium text-ink-2">{n.provider === "template" ? "the deterministic template (AI off)" : `an AI model (${n.model ?? "LLM"})`}</span> from
-          the facts on this page. <span className="rounded bg-surface-2 px-1 font-medium text-ink">Highlighted</span> figures are computed facts; footnotes give
-          their source.
-        </>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {n.provider === "llm" && <span>AI · {n.model ?? "LLM"}</span>}
+          <span>
+            <mark className="rounded bg-surface-2 px-1 font-medium text-ink">figure</mark> computed fact
+          </span>
+          <span className="border-l-2 border-accent pl-1.5">interpretation</span>
+        </span>
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -402,7 +390,7 @@ function ReportCard({ sheet, report, markdown, tools }: { sheet: FactSheet; repo
       }
     >
       <ValidationBanner v={v} />
-      {report.fallback && <p className="mt-2 text-xs text-delta-down">{report.fallback.reason}</p>}
+      {report.fallback && <p className="mt-1 text-xs text-delta-down">{report.fallback.reason}</p>}
       <div className="mt-4 space-y-5">
         {n.sections.map((sec) => (
           <div key={sec.heading}>
@@ -415,7 +403,7 @@ function ReportCard({ sheet, report, markdown, tools }: { sheet: FactSheet; repo
           </div>
         ))}
       </div>
-      <details className="mt-6 border-t border-line pt-4 text-xs" open>
+      <details className="mt-6 border-t border-line pt-4 text-xs">
         <summary className="cursor-pointer font-semibold text-ink">Sources ({order.length})</summary>
         <ol className="mt-2 space-y-1">
           {order.map((id) => {
@@ -426,11 +414,11 @@ function ReportCard({ sheet, report, markdown, tools }: { sheet: FactSheet; repo
                 <span className="tabular w-5 shrink-0 text-right text-muted">{num(id)}.</span>
                 {f ? (
                   <span>
-                    <span className="font-medium text-ink">{f.label}</span> {f.display} — {f.source}
+                    <span className="font-medium text-ink">{f.label}</span> {f.display} · {f.source}
                   </span>
                 ) : e ? (
                   <span>
-                    <span className="font-medium text-ink">{id}</span> {e.asset.title} ({e.asset.relativePath}) — {e.asset.usageNote}
+                    <span className="font-medium text-ink">{id}</span> {e.asset.title} · {e.asset.relativePath} · {e.asset.usageNote}
                   </span>
                 ) : (
                   <span>{id}</span>
@@ -458,7 +446,7 @@ function Sentence({ s, sheet, num }: { s: NarrativeSentence; sheet: FactSheet; n
 
   return (
     <p className={s.kind === "explanation" ? "border-l-2 border-accent pl-3 text-ink-2" : ""}>
-      {s.kind === "explanation" && <span className="mr-1.5 text-[11px] font-semibold tracking-wide text-accent-ink uppercase">Interpretation</span>}
+      {s.kind === "explanation" && <span className="sr-only">Interpretation: </span>}
       {parts.map((p, i) =>
         list.includes(p) ? (
           <mark key={i} className="rounded bg-surface-2 px-0.5 font-medium text-ink">
@@ -483,38 +471,40 @@ function Sentence({ s, sheet, num }: { s: NarrativeSentence; sheet: FactSheet; n
 }
 
 function ValidationBanner({ v }: { v: ValidationResult }) {
-  const errors = v.issues.filter((i) => i.severity === "error");
-  const warnings = v.issues.filter((i) => i.severity === "warning");
-  return (
-    <div className={`rounded-lg px-3 py-2 text-xs ${errors.length ? "bg-surface-2 text-delta-down" : "bg-surface-2 text-ink-2"}`}>
-      <span className={`font-semibold ${errors.length ? "" : "text-delta-up"}`}>{errors.length ? `✗ Claim check failed` : "✓ Claim check passed"}</span>
-      <span className="ml-2">
-        {v.checked.numbers} numbers, {v.checked.statusClaims} status claims and {v.checked.entities} names or IDs checked against the facts
-        {warnings.length > 0 && ` · ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`}
+  const errors = v.issues.filter((i) => i.severity === "error").length;
+  const warnings = v.issues.length - errors;
+  const claims = v.checked.numbers + v.checked.statusClaims + v.checked.entities;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const head = (
+    <>
+      <span className={`font-semibold ${errors ? "text-delta-down" : "text-delta-up"}`}>{errors ? "✗ Claim check failed" : "✓ Claim check passed"}</span>
+      <span className="ml-2 text-muted" title={`${v.checked.numbers} numbers, ${v.checked.statusClaims} status claims, ${v.checked.entities} names or IDs`}>
+        {plural(claims, "claim")} checked
+        {errors > 0 && ` · ${plural(errors, "error")}`}
+        {warnings > 0 && ` · ${plural(warnings, "warning")}`}
       </span>
-      {v.issues.length > 0 && (
-        <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
-          {v.issues.map((i, k) => (
-            <li key={k}>
-              <span className="font-medium">{i.code}</span>: {i.message}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    </>
+  );
+  if (!v.issues.length) return <p className="text-xs">{head}</p>;
+  return (
+    <details className="text-xs" open={errors > 0}>
+      <summary className="cursor-pointer">{head}</summary>
+      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-2">
+        {v.issues.map((i, k) => (
+          <li key={k}>
+            <span className="font-medium">{i.code}</span>: {i.message}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
 function DraftCheckCard({ draft, result }: { draft: string; result: ValidationResult }) {
   return (
-    <Card
-      title="Draft text shipped in the source file"
-      subtitle="Checked with the same claim checker as generated text. It is not used in the report above."
-    >
-      <blockquote className="border-l-2 border-line pl-3 text-sm leading-relaxed text-ink-2">{draft}</blockquote>
-      <div className="mt-3">
-        <ValidationBanner v={result} />
-      </div>
+    <Card title="Shipped draft" hint="Draft text from the source file, run through the same claim checker. Not used in the report section.">
+      <ValidationBanner v={result} />
+      <blockquote className="mt-2 border-l-2 border-line pl-3 text-xs leading-relaxed text-ink-2">{draft}</blockquote>
     </Card>
   );
 }
