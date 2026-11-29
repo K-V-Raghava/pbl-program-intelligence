@@ -153,7 +153,9 @@ The **claim checker** (`src/domain/narrative/validate.ts`) treats all text as un
 - dates that match no date fact
 - figures with no citation
 
-If the AI output fails any check, or the call fails, the page shows the template and the reason. The page marks interpretation separately from facts, footnotes every sentence, and lists sources. The draft shipped in the source file is checked and shown separately so the difference is visible.
+If the AI output fails any check, or the call fails, the page shows the template and the reason.
+
+On the grant page, the Template / AI switch picks the writer. The AI option stays disabled unless the server has `AI_NARRATIVE_ENABLED=true`. "Save version" rebuilds the section on the server and stores the facts, text, writer and check result in `report_snapshots`. The page marks interpretation separately from facts, footnotes every sentence, and lists sources. The draft shipped in the source file is checked and shown separately so the difference is visible.
 
 ## Recommended actions
 
