@@ -8,7 +8,7 @@ const button = "h-8 rounded-lg border border-line bg-surface px-3 text-xs font-m
 export function ExportBar({ markdown, csv, csvName }: { markdown: string; csv: string; csvName: string }) {
   return (
     <div className="no-print flex flex-wrap items-center gap-2">
-      <CopyButton text={markdown} label="Copy summary as Markdown" />
+      <CopyButton text={markdown} label="Copy Markdown" />
       <button
         type="button"
         className={button}
@@ -21,10 +21,10 @@ export function ExportBar({ markdown, csv, csvName }: { markdown: string; csv: s
           URL.revokeObjectURL(url);
         }}
       >
-        Download school lists (CSV)
+        Download CSV
       </button>
       <button type="button" className={button} onClick={() => window.print()}>
-        Print or save as PDF
+        Print
       </button>
     </div>
   );

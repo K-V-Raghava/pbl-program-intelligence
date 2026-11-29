@@ -51,7 +51,7 @@ describe("assessArea", () => {
     );
     expect(a.status).toBe("At Risk"); // attendance 40%
     expect(a.weakest).toBe("attendance");
-    expect(a.reasons[0]).toMatch(/^At Risk because attendance is 40\.0%/);
+    expect(a.reasons[0]).toBe("Attendance 40.0%, 20.0pp below Behind.");
   });
 
   it("flags small samples", () => {

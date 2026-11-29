@@ -60,10 +60,10 @@ export function assessArea(curr: Kpis, prev?: Kpis | null): AreaAssessment {
 
   const reasons: string[] = [];
   if (weakest.band === "On Track") {
-    reasons.push(`On Track: every indicator is ${bandRange("On Track")}.`);
+    reasons.push(`All indicators ${bandRange("On Track")}.`);
   } else {
-    const gap = weakest.next ? `, ${(weakest.next.gap * 100).toFixed(1)}pp below the ${weakest.next.band} threshold` : "";
-    reasons.push(`${weakest.band} because ${weakest.label.toLowerCase()} is ${pct(weakest.value ?? 0)} (${weakest.band} is ${bandRange(weakest.band)})${gap}.`);
+    const gap = weakest.next ? `, ${(weakest.next.gap * 100).toFixed(1)}pp below ${weakest.next.band}` : "";
+    reasons.push(`${weakest.label} ${pct(weakest.value ?? 0)}${gap}.`);
   }
   for (const ind of indicators) {
     if (ind === weakest || ind.value === null) continue;
@@ -71,12 +71,12 @@ export function assessArea(curr: Kpis, prev?: Kpis | null): AreaAssessment {
   }
   for (const ind of indicators) {
     if (ind.change !== null && Math.abs(ind.change) >= 0.0005) {
-      reasons.push(`${ind.label} ${ind.change > 0 ? "rose" : "fell"} ${pp(ind.change)} from last month.`);
+      reasons.push(`${ind.label} ${pp(ind.change)} vs last month.`);
     }
   }
   const smallSample = curr.totalSchools < MIN_SAMPLE_SCHOOLS;
   if (smallSample) {
-    reasons.push(`Only ${curr.totalSchools} school${curr.totalSchools === 1 ? "" : "s"}: one school changes these rates sharply, so verify before acting.`);
+    reasons.push(`Only ${curr.totalSchools} school${curr.totalSchools === 1 ? "" : "s"}; verify before acting.`);
   }
 
   return { status: weakest.band, weakest: weakest.key, indicators, schools: curr.totalSchools, smallSample, reasons };

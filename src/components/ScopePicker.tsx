@@ -10,7 +10,7 @@ interface Props {
   district: string | null;
 }
 
-/** Month + district picker for the review summary. */
+/** Month + district picker for the review brief. */
 export function ScopePicker({ months, districts, month, district }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -23,7 +23,7 @@ export function ScopePicker({ months, districts, month, district }: Props) {
   const selectClass =
     "h-9 min-w-0 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent";
   return (
-    <div className="no-print flex flex-wrap items-end gap-3" aria-busy={pending}>
+    <div className={`no-print flex flex-wrap items-end gap-3 transition-opacity ${pending ? "opacity-60" : ""}`} aria-busy={pending}>
       <label className="flex flex-col gap-1">
         <span className="text-[11px] font-medium tracking-wide text-muted uppercase">Month</span>
         <select className={selectClass} value={month} onChange={(e) => go(e.target.value, district)}>
@@ -35,7 +35,7 @@ export function ScopePicker({ months, districts, month, district }: Props) {
         </select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] font-medium tracking-wide text-muted uppercase">Scope</span>
+        <span className="text-[11px] font-medium tracking-wide text-muted uppercase">District</span>
         <select className={selectClass} value={district ?? ""} onChange={(e) => go(month, e.target.value || null)}>
           <option value="">All districts</option>
           {districts.map((d) => (
@@ -45,9 +45,6 @@ export function ScopePicker({ months, districts, month, district }: Props) {
           ))}
         </select>
       </label>
-      <span className={`h-9 text-xs leading-9 text-muted transition-opacity ${pending ? "opacity-100" : "opacity-0"}`} role="status">
-        Updating…
-      </span>
     </div>
   );
 }

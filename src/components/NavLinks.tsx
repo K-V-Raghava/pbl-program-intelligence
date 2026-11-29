@@ -7,12 +7,14 @@ const LINKS = [
   { href: "/", label: "Program review" },
   { href: "/review", label: "Review prep" },
   { href: "/grants", label: "Grant report" },
+  { href: "/actions", label: "Actions" },
+  { href: "/data-quality", label: "Data quality" },
 ] as const;
 
 export function NavLinks() {
   const pathname = usePathname();
   return (
-    <nav className="flex gap-1 text-sm">
+    <nav className="-mr-2 flex min-w-0 gap-1 overflow-x-auto text-sm whitespace-nowrap">
       {LINKS.map((l) => {
         const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
         return (

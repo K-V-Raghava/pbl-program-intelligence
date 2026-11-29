@@ -46,7 +46,7 @@ export function templateNarrative(sheet: FactSheet): Narrative {
       ),
     );
   } else {
-    progress.push(s(`This is the first reporting month, so no month-on-month change is reported.`, []));
+    progress.push(s(`First reporting month; no month-on-month comparison.`, []));
   }
   if (has("ATT_PART_RATE")) {
     progress.push(s(`In schools that ran PBL, attendance was ${d("ATT_PART_RATE")} of possible student-sessions.`, ["ATT_PART_RATE"]));
@@ -109,8 +109,8 @@ export function templateNarrative(sheet: FactSheet): Narrative {
   }
 
   // 4. Milestones and reporting
-  const ms: NarrativeSentence[] = sheet.milestones.map((m, i) => s(`${m.name}: ${m.status} (owner: ${m.ownerRole}).`, [`MILESTONE_${i + 1}`]));
-  if (has("REPORT_DUE")) ms.push(s(`This report is due on ${d("REPORT_DUE")}; its recorded status is “${d("REPORT_STATUS")}”.`, ["REPORT_DUE", "REPORT_STATUS"]));
+  const ms: NarrativeSentence[] = sheet.milestones.map((m, i) => s(`${m.name}: ${m.status} (${m.ownerRole}).`, [`MILESTONE_${i + 1}`]));
+  if (has("REPORT_DUE")) ms.push(s(`This report is due on ${d("REPORT_DUE")}; recorded status “${d("REPORT_STATUS")}”.`, ["REPORT_DUE", "REPORT_STATUS"]));
   if (ms.length) sections.push({ heading: "Milestones and reporting", sentences: ms });
 
   // 5. Evidence
@@ -139,7 +139,7 @@ export function templateNarrative(sheet: FactSheet): Narrative {
     const where = weakest.key === "attendance" && low ? `, starting with ${low.district} (${d(low.factId)})` : "";
     focus.push(
       s(
-        `Next month's follow-up should concentrate on ${NAME[weakest.key]}${where}, since it is the indicator holding the grant at ${d("STATUS")}.`,
+        `Next month, focus follow-up on ${NAME[weakest.key]}${where}; it holds the grant at ${d("STATUS")}.`,
         ["STATUS", RATE_FACT[weakest.key], ...(where ? [low.factId] : [])],
         "explanation",
       ),
@@ -148,7 +148,7 @@ export function templateNarrative(sheet: FactSheet): Narrative {
   for (const i of a.indicators) {
     if (i.key === a.weakest || i.band === "On Track" || !has(CHANGE_FACT[i.key])) continue;
     focus.push(
-      s(`${NAME[i.key][0].toUpperCase()}${NAME[i.key].slice(1)} is also below target at ${d(RATE_FACT[i.key])} and needs continued attention.`, [RATE_FACT[i.key]], "explanation"),
+      s(`${NAME[i.key][0].toUpperCase()}${NAME[i.key].slice(1)} is also below target at ${d(RATE_FACT[i.key])}.`, [RATE_FACT[i.key]], "explanation"),
     );
   }
   if (sheet.finance?.isFinalMonth && sheet.finance.totals.unspent > 0) {
@@ -161,7 +161,7 @@ export function templateNarrative(sheet: FactSheet): Narrative {
 
 /** Plain-text export with a sources appendix, for pasting into a donor report. */
 export function narrativeToMarkdown(n: Narrative, sheet: FactSheet): string {
-  const lines: string[] = [`## ${sheet.grant.grantName} — ${sheet.monthLabel}`, ""];
+  const lines: string[] = [`## ${sheet.grant.grantName}, ${sheet.monthLabel}`, ""];
   const cited = new Set<string>();
   for (const sec of n.sections) {
     lines.push(`### ${sec.heading}`, "");
@@ -175,8 +175,8 @@ export function narrativeToMarkdown(n: Narrative, sheet: FactSheet): string {
   for (const id of cited) {
     const f = sheet.facts[id];
     const e = sheet.evidence.find((x) => x.asset.recordId === id);
-    if (f) lines.push(`- ${f.label}: ${f.display} — ${f.source}`);
-    else if (e) lines.push(`- ${id}: ${e.asset.title} (${e.asset.relativePath}) — ${e.asset.usageNote}`);
+    if (f) lines.push(`- ${f.label}: ${f.display} · ${f.source}`);
+    else if (e) lines.push(`- ${id}: ${e.asset.title} · ${e.asset.relativePath} · ${e.asset.usageNote}`);
   }
   lines.push("", "_All figures are synthetic and for assessment use only._");
   return lines.join("\n");

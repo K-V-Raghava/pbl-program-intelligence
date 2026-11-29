@@ -52,16 +52,13 @@ export function priorityOf(curr: Kpis, prev?: Kpis | null): PriorityBreakdown {
   };
 
   const single = curr.totalSchools === 1;
+  const short = (count: number) => `${count} school${count === 1 ? "" : "s"} short`;
   const parts: string[] = [];
-  if (gaps.attendance > 0) parts.push(`attendance ${pp(gaps.attendance)} below target (${sessionsShort.toLocaleString("en-IN")} student-sessions short)`);
-  if (gaps.participation > 0) {
-    parts.push(single ? "did not run PBL" : `${schoolsShort.participation} more school${schoolsShort.participation === 1 ? "" : "s"} needed running PBL`);
-  }
-  if (gaps.evidence > 0) {
-    parts.push(single ? "no evidence submitted" : `${schoolsShort.evidence} more school${schoolsShort.evidence === 1 ? "" : "s"} needed submitting evidence`);
-  }
-  if (declined.length) parts.push(`${listJoin(declined)} fell since last month`);
-  const reason = parts.length ? `${students.toLocaleString("en-IN")} students; ${parts.join("; ")}.` : "All indicators at or above target.";
+  if (gaps.attendance > 0) parts.push(`attendance ${pp(gaps.attendance)} below target`);
+  if (gaps.participation > 0) parts.push(single ? "did not run PBL" : `participation ${short(schoolsShort.participation)}`);
+  if (gaps.evidence > 0) parts.push(single ? "no evidence" : `evidence ${short(schoolsShort.evidence)}`);
+  if (declined.length) parts.push(`${listJoin(declined)} falling`);
+  const reason = parts.length ? [`${students.toLocaleString("en-IN")} students`, ...parts].join(" · ") : "At target on all indicators";
 
   return {
     score,

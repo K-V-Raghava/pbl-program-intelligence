@@ -7,11 +7,12 @@ import { buildReview, type GeoRow, type Review } from "./review";
 import { BAND_SEVERITY } from "./risk";
 import { BANDS, type Band, type Month, type SchoolMonthRecord } from "./types";
 
-/** A line in the summary. `area` lets the UI link to that area in Program Review. */
+/** A line in the summary. `area` lets the UI link to that area in Program Review; `list` names the school list behind the line. */
 export interface SummaryItem {
   text: string;
   tone: "good" | "bad" | "neutral";
   area?: { district: string | null; block: string | null };
+  list?: SchoolListKey;
 }
 
 export interface SchoolListRow {
@@ -56,9 +57,11 @@ const pct = (x: number | null) => (x === null ? "—" : `${(x * 100).toFixed(1)}
 const pp = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}pp`;
 const n = (x: number) => x.toLocaleString("en-IN");
 const NAME: Record<IndicatorKey, string> = { participation: "PBL participation", evidence: "Evidence submission", attendance: "Attendance" };
-const LOWER: Record<IndicatorKey, string> = { participation: "PBL participation", evidence: "evidence submission", attendance: "attendance" };
-const ppAbs = (x: number) => `${Math.abs(x * 100).toFixed(1)}pp`;
+const SHORT: Record<IndicatorKey, string> = { participation: "participation", evidence: "evidence", attendance: "attendance" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
+const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+const names = (xs: string[], max = 5) => `${xs.slice(0, max).join(", ")}${xs.length > max ? ` and ${xs.length - max} more` : ""}`;
 
 function areaOf(row: GeoRow): SummaryItem["area"] {
   if (row.level === "district") return { district: row.key, block: null };
@@ -113,18 +116,15 @@ export function buildSummary(
   const k = review.kpis;
   const p = review.prev;
   const a = review.assessment;
-  const prevLabel = review.prevMonth ? monthLabel(review.prevMonth) : null;
   const ind = Object.fromEntries(a.indicators.map((i) => [i.key, i])) as Record<IndicatorKey, (typeof a.indicators)[number]>;
   const childWord = review.childLevel === "school" ? "school" : review.childLevel;
   const lists = schoolLists(records, months, f, review.prevMonth);
 
-  // Headline
+  // Headline: status, the three indicators, and the one holding the status down.
   const weakest = a.weakest ? ind[a.weakest] : null;
+  const indicators = INDICATORS.map((i) => `${SHORT[i.key]} ${pct(ind[i.key].value)}${ind[i.key].change !== null ? ` (${pp(ind[i.key].change!)})` : ""}`).join(", ");
   const headline =
-    `${review.scopeLabel}, ${monthLabel(f.month)}: ${a.status}. ` +
-    INDICATORS.map((i) => `${NAME[i.key].replace("PBL participation", "Participation")} ${pct(ind[i.key].value)}${ind[i.key].change !== null ? ` (${pp(ind[i.key].change!)})` : ""}`).join(", ") +
-    "." +
-    (weakest && weakest.band !== "On Track" ? ` ${NAME[weakest.key]} is the constraint.` : "");
+    `${a.status}. ${cap(indicators)}.` + (weakest && weakest.band !== "On Track" ? ` ${cap(SHORT[weakest.key])} is the constraint.` : "");
 
   // Band movement among child areas
   const moved = review.children
@@ -133,71 +133,51 @@ export function buildSummary(
   const up = moved.filter((m) => BAND_SEVERITY[m.after] < BAND_SEVERITY[m.before]);
   const down = moved.filter((m) => BAND_SEVERITY[m.after] > BAND_SEVERITY[m.before]);
 
-  // Achievements
+  // Achievements. Indicator values and changes are in the headline, so only band crossings are listed here.
   const achievements: SummaryItem[] = [];
   if (!p) {
-    achievements.push({ text: `First reporting month: there is no earlier month to compare against.`, tone: "neutral" });
+    achievements.push({ text: "First reporting month; no comparison.", tone: "neutral" });
   }
   for (const i of INDICATORS) {
     const x = ind[i.key];
     if (x.change === null || x.change < 0.005) continue;
     const before = p ? assessArea(p).indicators.find((y) => y.key === i.key)!.band : null;
-    const crossed = before && before !== x.band && BAND_SEVERITY[x.band] < BAND_SEVERITY[before] ? `, moving from ${before} to ${x.band}` : "";
-    achievements.push({ text: `${NAME[i.key]} rose ${ppAbs(x.change)} to ${pct(x.value)}${crossed}.`, tone: "good" });
+    if (before && before !== x.band && BAND_SEVERITY[x.band] < BAND_SEVERITY[before]) {
+      achievements.push({ text: `${NAME[i.key]} moved from ${before} to ${x.band}.`, tone: "good" });
+    }
   }
   if (p && k.studentsReached > p.studentsReached) {
-    achievements.push({ text: `${n(k.studentsReached)} students are in schools running PBL, ${n(k.studentsReached - p.studentsReached)} more than in ${prevLabel}.`, tone: "good" });
+    achievements.push({ text: `${n(k.studentsReached)} students in schools running PBL, up ${n(k.studentsReached - p.studentsReached)}.`, tone: "good" });
   }
   if (up.length) {
-    achievements.push({
-      text: `${plural(up.length, childWord)} moved up at least one band: ${up.slice(0, 5).map((m) => `${m.row.label} (${m.before} → ${m.after})`).join(", ")}${up.length > 5 ? ` and ${up.length - 5} more` : ""}.`,
-      tone: "good",
-    });
+    achievements.push({ text: `${plural(up.length, childWord)} moved up a band: ${names(up.map((m) => m.row.label))}.`, tone: "good" });
   }
   if (review.leading.length) {
-    const lead = review.leading.slice(0, 3).map((row) => {
-      const w = [...row.assessment.indicators].sort((x, y) => (x.value ?? 0) - (y.value ?? 0))[0];
-      return `${row.label} (${row.assessment.status}; lowest indicator ${LOWER[w.key]} ${pct(w.value)})`;
-    });
-    achievements.push({ text: `Leading ${plural(lead.length, childWord).replace(/^\d+ /, "")}: ${lead.join(", ")}.`, tone: "good" });
+    const lead = review.leading.slice(0, 3).map((row) => row.label);
+    achievements.push({ text: `Top ${plural(lead.length, childWord).replace(/^\d+ /, "")}: ${lead.join(", ")}.`, tone: "good" });
   }
 
-  // Month-on-month changes
+  // Month-on-month change in attendance, split into reach and session attendance.
   const changes: SummaryItem[] = [];
-  if (p && prevLabel) {
-    for (const i of INDICATORS) {
-      const x = ind[i.key];
-      changes.push({
-        text: `${NAME[i.key]}: ${pct(i.pick(p))} → ${pct(x.value)} (${x.change !== null ? pp(x.change) : "—"}), now ${x.band}.`,
-        tone: x.change === null ? "neutral" : x.change >= 0 ? "good" : "bad",
-      });
-    }
-    const d = review.decomposition;
-    if (d && Math.abs(d.total) >= 0.0005) {
-      const reach = Math.round(d.reach * 1000) / 1000;
-      const session = Math.round(d.total * 1000) / 1000 - reach;
-      changes.push({
-        text: `Of the ${pp(Math.round(d.total * 1000) / 1000)} change in attendance, ${pp(reach)} came from ${reach >= 0 ? "more" : "fewer"} schools running PBL and ${pp(session)} from attendance in schools that ran it (${pct(p.attendanceRateParticipating)} → ${pct(k.attendanceRateParticipating)}).`,
-        tone: "neutral",
-      });
-    }
+  const d = review.decomposition;
+  if (p && d && Math.abs(d.total) >= 0.0005) {
+    const total = Math.round(d.total * 1000) / 1000;
+    const reach = Math.round(d.reach * 1000) / 1000;
+    const session = total - reach;
     changes.push({
-      text: `Schools running PBL: ${n(p.participatingSchools)} → ${n(k.participatingSchools)}; schools submitting evidence: ${n(p.evidenceSchools)} → ${n(k.evidenceSchools)}.`,
+      text: `Of the ${pp(total)} attendance change, ${pp(reach)} came from ${reach >= 0 ? "more" : "fewer"} schools running PBL and ${pp(session)} from attendance where PBL ran (${pct(p.attendanceRateParticipating)} → ${pct(k.attendanceRateParticipating)}).`,
       tone: "neutral",
     });
   }
 
   // Risks
-  const risks: SummaryItem[] = [{ text: a.reasons[0], tone: a.status === "On Track" ? "good" : "bad" }];
+  const risks: SummaryItem[] = [];
   if (review.children.length > 1 && review.childLevel !== "school") {
     const byBand = BANDS.map((b) => `${review.children.filter((r) => r.assessment.status === b).length} ${b}`).join(", ");
-    risks.push({ text: `Of ${plural(review.children.length, childWord)}: ${byBand}.`, tone: "neutral" });
+    risks.push({ text: `${plural(review.children.length, childWord)}: ${byBand}.`, tone: "neutral" });
   }
   if (down.length) {
-    risks.push({
-      text: `${plural(down.length, childWord)} slipped at least one band: ${down.slice(0, 5).map((m) => `${m.row.label} (${m.before} → ${m.after})`).join(", ")}${down.length > 5 ? ` and ${down.length - 5} more` : ""}.`,
-      tone: "bad",
-    });
+    risks.push({ text: `${plural(down.length, childWord)} slipped a band: ${names(down.map((m) => `${m.row.label} (${m.before} → ${m.after})`))}.`, tone: "bad" });
   }
   const declining = review.children
     .filter((r) => r.priority.declined.length && (review.childLevel === "school" || !r.priority.smallSample))
@@ -205,13 +185,20 @@ export function buildSummary(
   for (const r of declining.slice(0, 3)) {
     const what = r.assessment.indicators
       .filter((i) => r.priority.declined.includes(i.key) && i.change !== null)
-      .map((i) => `${LOWER[i.key]} ${pp(i.change!)}`)
+      .map((i) => `${SHORT[i.key]} ${pp(i.change!)}`)
       .join(", ");
-    risks.push({ text: `${r.label} is falling: ${what}.`, tone: "bad", area: areaOf(r) });
+    risks.push({ text: `${r.label} falling: ${what}.`, tone: "bad", area: areaOf(r) });
   }
-  if (lists.stopped.length) risks.push({ text: `${plural(lists.stopped.length, "school")} ran PBL in ${prevLabel} but not in ${monthLabel(f.month)}.`, tone: "bad" });
-  if (lists.noEvidence.length) risks.push({ text: `${plural(lists.noEvidence.length, "school")} ran PBL this month without submitting evidence.`, tone: "bad" });
-  if (lists.neverRan.length) risks.push({ text: `${plural(lists.neverRan.length, "school")} ${lists.neverRan.length === 1 ? "has" : "have"} not run PBL in any month to date.`, tone: "bad" });
+  if (lists.stopped.length) risks.push({ text: `${plural(lists.stopped.length, "school")} stopped running PBL.`, tone: "bad", list: "stopped" });
+  if (lists.noEvidence.length) risks.push({ text: `${plural(lists.noEvidence.length, "school")} ran PBL without submitting evidence.`, tone: "bad", list: "noEvidence" });
+  if (lists.neverRan.length) risks.push({ text: `${plural(lists.neverRan.length, "school")} ${lists.neverRan.length === 1 ? "has" : "have"} never run PBL.`, tone: "bad", list: "neverRan" });
+  if (lists.lowAttendance.length) {
+    risks.push({
+      text: `${plural(lists.lowAttendance.length, "school")} ran PBL with attendance under ${Math.round(LOW_ATTENDANCE_CHECK * 100)}%; check the entries.`,
+      tone: "bad",
+      list: "lowAttendance",
+    });
+  }
 
   // Priorities
   const priorities = review.followUp.map((row, i) => ({
@@ -222,10 +209,9 @@ export function buildSummary(
 
   // Discussion prompts: deterministic rules over the findings above
   const discussion: SummaryItem[] = [];
-  const dd = review.decomposition;
-  if (dd && dd.reach > 0 && Math.abs(dd.reach) > Math.abs(dd.session) * 2) {
+  if (d && d.reach > 0 && Math.abs(d.reach) > Math.abs(d.session) * 2) {
     discussion.push({
-      text: `Most of the attendance gain came from more schools running PBL, not from better-attended sessions (${pct(p!.attendanceRateParticipating)} → ${pct(k.attendanceRateParticipating)} where PBL ran). What will raise attendance in sessions that already happen?`,
+      text: "Most of the attendance gain came from more schools running PBL, not better-attended sessions. What will raise attendance in sessions already running?",
       tone: "neutral",
     });
   }
@@ -233,28 +219,28 @@ export function buildSummary(
     const top = priorities[0].row;
     const all3 = INDICATORS.every((i) => top.priority.gaps[i.key] > 0);
     discussion.push({
-      text: `${top.label} is first on the follow-up list${all3 ? ", below target on all three indicators" : ""}${top.priority.declined.length ? " and falling" : ""}. Who visits before the next review, and what support do they take?`,
+      text: `${top.label} is first on the follow-up list${all3 ? ", below target on all three indicators" : ""}${top.priority.declined.length ? " and falling" : ""}. Who visits before the next review, and with what support?`,
       tone: "neutral",
       area: areaOf(top),
     });
   }
   if (lists.stopped.length) {
-    discussion.push({ text: `${plural(lists.stopped.length, "school")} stopped running PBL this month. Is this a reporting gap or a real drop-off, and who confirms it?`, tone: "neutral" });
+    discussion.push({ text: `Did ${plural(lists.stopped.length, "school")} really stop running PBL, or is it a reporting gap? Who confirms?`, tone: "neutral" });
   }
   if (lists.noEvidence.length && weakest?.key !== "evidence" && (k.evidenceRateOfParticipating ?? 1) < 0.9) {
-    discussion.push({ text: `${plural(lists.noEvidence.length, "school")} ran PBL without submitting evidence (${pct(k.evidenceRateOfParticipating)} of schools that ran it did submit). Is the evidence process itself the barrier?`, tone: "neutral" });
+    discussion.push({ text: `${pct(k.evidenceRateOfParticipating)} of schools running PBL submitted evidence. Is the evidence process the barrier?`, tone: "neutral" });
   } else if (weakest?.key === "evidence") {
-    discussion.push({ text: `Evidence submission is the weakest indicator at ${pct(k.evidenceRate)}. What is stopping schools that ran PBL from submitting evidence?`, tone: "neutral" });
+    discussion.push({ text: "Evidence submission is the weakest indicator. What stops schools that ran PBL from submitting?", tone: "neutral" });
   }
   if (lists.lowAttendance.length) {
     discussion.push({
-      text: `${plural(lists.lowAttendance.length, "school")} ran PBL but reported attendance under ${Math.round(LOW_ATTENDANCE_CHECK * 100)}%. Agree who checks these entries before the figures are used in donor reports.`,
+      text: `Who checks the ${plural(lists.lowAttendance.length, "attendance entry", "attendance entries")} under ${Math.round(LOW_ATTENDANCE_CHECK * 100)}% before they reach donor reports?`,
       tone: "neutral",
     });
   }
   if (review.smallSampleWatch.length) {
     discussion.push({
-      text: `${plural(review.smallSampleWatch.length, childWord)} with fewer than ${MIN_SAMPLE_SCHOOLS} schools ${review.smallSampleWatch.length === 1 ? "is" : "are"} not On Track and not ranked. How should these be reviewed?`,
+      text: `${plural(review.smallSampleWatch.length, childWord)} with under ${MIN_SAMPLE_SCHOOLS} schools ${review.smallSampleWatch.length === 1 ? "is" : "are"} off track and unranked. Who reviews ${review.smallSampleWatch.length === 1 ? "it" : "them"}?`,
       tone: "neutral",
     });
   }
@@ -262,23 +248,29 @@ export function buildSummary(
   // Grants relevant to this scope
   const grants: SummaryItem[] = [];
   if (grantInput) {
+    const revise: string[] = [];
     for (const g of grantInput.grants) {
       if (!reportableMonths(g, months).includes(f.month)) continue;
       if (f.district && !g.coveredDistricts.includes(f.district)) continue;
       const s = buildFactSheet(grantInput, g.grantId, f.month);
       const fin = s.finance;
-      const parts = [`${g.grantName} (${g.donor}): ${s.assessment.status}`];
+      const parts = [`${g.grantName}: ${s.assessment.status}`];
       if (s.report) parts.push(`report “${s.report.reportStatus}”, due ${s.report.reportDueDate}`);
-      if (fin) parts.push(`${pct(fin.totals.rate)} of budget used with ${pct(fin.totals.expectedRate)} of the period elapsed`);
+      if (fin) parts.push(`${pct(fin.totals.rate)} of budget used, ${pct(fin.totals.expectedRate)} of period elapsed`);
       grants.push({ text: `${parts.join("; ")}.`, tone: s.assessment.status === "On Track" ? "good" : "bad" });
-      if (s.report?.reportStatus === "Needs revision") {
-        discussion.push({ text: `${g.grantName}'s ${monthLabel(f.month)} report is marked “Needs revision”. Who owns the revision, and by when?`, tone: "neutral" });
-      }
+      if (s.report?.reportStatus === "Needs revision") revise.push(g.grantName);
+    }
+    if (revise.length) {
+      const one = revise.length === 1;
+      discussion.push({
+        text: `The ${monthLabel(f.month)} report${one ? "" : "s"} for ${listJoin(revise)} need${one ? "s" : ""} revision. Who owns ${one ? "it" : "each"}, and by when?`,
+        tone: "neutral",
+      });
     }
     const closing = grantInput.grants.filter((g) => g.periodEnd.startsWith(f.month));
     if (closing.length) {
       discussion.push({
-        text: `${closing.map((g) => g.grantName).join(", ")} ${closing.length === 1 ? "closes" : "close"} this month with budget unspent. Agree the explanation for donors before the final reports.`,
+        text: `${listJoin(closing.map((g) => g.grantName))} ${closing.length === 1 ? "closes" : "close"} this month with budget unspent. Agree the explanation for donors before the final reports.`,
         tone: "neutral",
       });
     }
@@ -286,21 +278,13 @@ export function buildSummary(
 
   // Data notes
   const dataNotes: SummaryItem[] = [];
-  if (lists.lowAttendance.length) dataNotes.push({ text: `${plural(lists.lowAttendance.length, "school")} reported attendance under ${Math.round(LOW_ATTENDANCE_CHECK * 100)}% while running PBL; listed in the export for checking.`, tone: "neutral" });
-  if (review.smallSampleWatch.length) {
-    dataNotes.push({
-      text: `${plural(review.smallSampleWatch.length, childWord)} with fewer than ${MIN_SAMPLE_SCHOOLS} schools ${review.smallSampleWatch.length === 1 ? "is" : "are"} reported separately because one school swings their rates.`,
-      tone: "neutral",
-    });
-  }
   const mismatch = declaredScopeMismatchShare(records, f.month);
   if (mismatch !== null) {
     dataNotes.push({
-      text: `Across the programme, ${pct(mismatch)} of schools that ran PBL this month reported attendance in classes or subjects they did not list; figures use the attendance numbers.`,
+      text: `Programme-wide, ${pct(mismatch)} of schools running PBL reported attendance in classes or subjects they did not list; figures use the attendance counts.`,
       tone: "neutral",
     });
   }
-  dataNotes.push({ text: "All data is synthetic and for assessment use only.", tone: "neutral" });
 
   return {
     scopeLabel: review.scopeLabel,
@@ -323,19 +307,17 @@ export function buildSummary(
 
 export function summaryToMarkdown(s: ReviewSummary): string {
   const out: string[] = [`# Monthly PBL review: ${s.scopeLabel}, ${s.monthLabel}`, "", `**${s.headline}**`, ""];
-  const section = (title: string, items: SummaryItem[]) => {
+  const section = (title: string, items: SummaryItem[], numbered = false) => {
     if (!items.length) return;
-    out.push(`## ${title}`, "", ...items.map((i) => `- ${i.text}`), "");
+    out.push(`## ${title}`, "", ...items.map((i, k) => `${numbered ? `${k + 1}.` : "-"} ${i.text}`), "");
   };
-  section("Achievements", s.achievements);
-  section(`Changes since ${s.prevMonth ? monthLabel(s.prevMonth) : "last month"}`, s.changes);
-  section("Risks and gaps", s.risks);
-  if (s.priorities.length) out.push("## Priority areas for follow-up", "", ...s.priorities.map((p) => `${p.rank}. ${p.item.text}`), "");
-  section("Grant reporting", s.grants);
-  section("Discussion points", s.discussion);
-  const counts = (Object.keys(SCHOOL_LISTS) as SchoolListKey[]).filter((k) => s.schoolLists[k].length).map((k) => `- ${SCHOOL_LISTS[k]}: ${s.schoolLists[k].length}`);
-  if (counts.length) out.push("## School follow-up lists (see CSV export)", "", ...counts, "");
+  section("Progress", [...s.achievements, ...s.changes]);
+  section("Risks", s.risks);
+  section("Priority follow-up", s.priorities.map((p) => p.item), true);
+  section("Discussion points", s.discussion, true);
+  section("Grants", s.grants);
   section("Data notes", s.dataNotes);
+  out.push("_School lists are in the CSV export. All data is synthetic, for assessment use only._");
   return out.join("\n");
 }
 

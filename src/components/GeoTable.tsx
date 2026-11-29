@@ -17,10 +17,11 @@ export interface GeoTableRow {
   attendance: number | null;
   attendanceChange: number | null;
   status: Band;
-  smallSample: boolean;
+  /** Under the minimum sample: shown, but not ranked with larger areas. */
+  smallSample?: boolean;
   score: number;
-  /** One-line reason shown under the label. */
-  note: string;
+  /** Optional one-line note under the label. */
+  note?: string;
 }
 
 type SortKey = "priority" | "label" | "schools" | "participation" | "evidence" | "attendance" | "attendanceChange" | "status";
@@ -89,8 +90,8 @@ export function GeoTable({ rows, levelLabel, showSchools = true }: { rows: GeoTa
         </thead>
         <tbody className="tabular">
           {sorted.map((r) => (
-            <tr key={r.key} className="border-b border-line align-top last:border-0 hover:bg-surface-2">
-              <td className="max-w-[280px] py-2.5 pr-3">
+            <tr key={r.key} className="border-b border-line last:border-0 hover:bg-surface-2">
+              <td className="max-w-[280px] py-2 pr-3">
                 {r.href ? (
                   <Link href={r.href} scroll={false} className="font-medium text-accent-ink hover:underline">
                     {r.label}
@@ -98,34 +99,30 @@ export function GeoTable({ rows, levelLabel, showSchools = true }: { rows: GeoTa
                 ) : (
                   <span className="font-medium">{r.label}</span>
                 )}
-                {r.smallSample && (
-                  <span className="ml-2 rounded border border-line px-1 py-px text-[10px] font-medium text-muted" title="Fewer than 5 schools: not ranked against larger areas">
-                    small sample
-                  </span>
-                )}
-                <div className="mt-0.5 text-xs leading-snug text-muted">{r.note}</div>
+                {r.note && <div className="mt-0.5 text-xs leading-snug text-muted">{r.note}</div>}
               </td>
-              {showSchools && <td className="py-2.5 pr-3 text-right">{int(r.schools)}</td>}
-              <td className="py-2.5 pr-3 text-right">{pct(r.participation)}</td>
-              <td className="py-2.5 pr-3 text-right">{pct(r.evidence)}</td>
-              <td className="py-2.5 pr-3 text-right">{pct(r.attendance)}</td>
+              {showSchools && <td className="py-2 pr-3 text-right">{int(r.schools)}</td>}
+              <td className="py-2 pr-3 text-right">{pct(r.participation)}</td>
+              <td className="py-2 pr-3 text-right">{pct(r.evidence)}</td>
+              <td className="py-2 pr-3 text-right">{pct(r.attendance)}</td>
               <td
-                className={`py-2.5 pr-3 text-right ${
+                className={`py-2 pr-3 text-right ${
                   r.attendanceChange !== null && r.attendanceChange <= -0.0005 ? "text-delta-down" : r.attendanceChange === null ? "text-muted" : "text-ink-2"
                 }`}
               >
                 {pp(r.attendanceChange)}
               </td>
-              <td className="py-2.5 pr-3">
+              <td className="py-2 pr-3">
                 <StatusBadge band={r.status} />
               </td>
-              <td className="py-2.5 text-right">
+              <td className="py-2 text-right">
                 {r.score > 0 ? (
-                  <span className="inline-flex items-center justify-end gap-2" title={`Priority score ${Math.round(r.score).toLocaleString("en-IN")}`}>
-                    <span className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-2">
-                      <span className="block h-full rounded-full bg-accent" style={{ width: `${(r.score / maxScore) * 100}%` }} />
+                  <span className="inline-flex items-center justify-end gap-2" title={r.smallSample ? "Under 5 schools; not ranked" : undefined}>
+                    <span className={`h-1.5 w-14 overflow-hidden rounded-full ${r.smallSample ? "" : "bg-surface-2"}`}>
+                      {!r.smallSample && <span className="block h-full rounded-full bg-accent" style={{ width: `${(r.score / maxScore) * 100}%` }} />}
                     </span>
-                    <span className="w-12 text-xs text-ink-2">{int(r.score)}</span>
+                    <span className={`w-12 text-xs ${r.smallSample ? "text-muted" : "text-ink-2"}`}>{int(r.score)}</span>
+                    {r.smallSample && <span className="sr-only">under 5 schools, not ranked</span>}
                   </span>
                 ) : (
                   <span className="text-xs text-muted">—</span>

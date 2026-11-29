@@ -64,6 +64,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
             {s.label}
           </li>
         ))}
+        <li className="text-muted sm:ml-auto">Gridlines at band thresholds</li>
       </ul>
       <div
         ref={ref}
@@ -142,11 +143,6 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
           </div>
         )}
       </div>
-      <p className="mt-2 text-xs text-muted">
-        Gridlines mark the risk bands: On Track ≥{Math.round(RISK_THRESHOLDS.onTrack * 100)}% · Behind {Math.round(RISK_THRESHOLDS.behind * 100)}–
-        {Math.round(RISK_THRESHOLDS.onTrack * 100)}% · At Risk {Math.round(RISK_THRESHOLDS.atRisk * 100)}–{Math.round(RISK_THRESHOLDS.behind * 100)}% ·
-        Critical &lt;{Math.round(RISK_THRESHOLDS.atRisk * 100)}%
-      </p>
       <details className="mt-2 text-xs">
         <summary className="cursor-pointer text-accent-ink">View as table</summary>
         <table className="tabular mt-2 w-full text-left">

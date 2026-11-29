@@ -12,7 +12,10 @@ import { narrativeToMarkdown } from "@/domain/narrative/template";
 import type { NarrativeSentence } from "@/domain/narrative/types";
 import { validateText, type ValidationResult } from "@/domain/narrative/validate";
 import { int, pct, pp } from "@/lib/format";
+import { createLlmProvider, llmAvailable } from "@/server/llm-provider";
 import { DataNotLoadedError, getGrantInputs } from "@/server/repository";
+import { listSnapshots } from "@/server/snapshots";
+import { ReportTools } from "./report-tools";
 
 type SearchParams = PageProps<"/grants">["searchParams"];
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -33,8 +36,16 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
   const month = months.includes(first(params.month) ?? "") ? first(params.month)! : months.at(-1)!;
 
   const sheet = buildFactSheet(input, grant.grantId, month);
-  // AI is off by default; the LLM provider plugs in here and is claim-checked before display.
-  const report = await generateReport(sheet, null);
+  // Template by default. AI only when enabled on the server and requested; its output is claim-checked.
+  const aiOn = first(params.ai) === "on" && llmAvailable();
+  const report = await generateReport(sheet, aiOn ? createLlmProvider() : null);
+  const saved = (await listSnapshots(grant.grantId, month)).map((s) => ({
+    id: s.id,
+    provider: s.provider,
+    ok: Boolean((s.validation as { ok?: boolean }).ok),
+    createdAt: s.createdAt,
+  }));
+  const tools = <ReportTools grantId={grant.grantId} month={month} aiAvailable={llmAvailable()} aiOn={aiOn} saved={saved} />;
   const markdown = narrativeToMarkdown(report.narrative, sheet);
   const draftCheck = sheet.report ? validateText(sheet.report.draftReportText, sheet) : null;
 
@@ -76,7 +87,7 @@ export async function GrantReport({ searchParams }: { searchParams: SearchParams
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <ReportCard sheet={sheet} report={report} markdown={markdown} />
+        <ReportCard sheet={sheet} report={report} markdown={markdown} tools={tools} />
         <div className="space-y-6">
           <DistrictCard sheet={sheet} />
           <MilestoneCard sheet={sheet} />
@@ -363,7 +374,7 @@ function EvidenceCard({ sheet }: { sheet: FactSheet }) {
 
 /* ---------- generated section ---------- */
 
-function ReportCard({ sheet, report, markdown }: { sheet: FactSheet; report: GeneratedReport; markdown: string }) {
+function ReportCard({ sheet, report, markdown, tools }: { sheet: FactSheet; report: GeneratedReport; markdown: string; tools?: React.ReactNode }) {
   const n = report.narrative;
   const v = report.validation;
   // Footnote numbers in order of first citation.
@@ -383,7 +394,12 @@ function ReportCard({ sheet, report, markdown }: { sheet: FactSheet; report: Gen
           their source.
         </>
       }
-      actions={<CopyButton text={markdown} />}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {tools}
+          <CopyButton text={markdown} />
+        </div>
+      }
     >
       <ValidationBanner v={v} />
       {report.fallback && <p className="mt-2 text-xs text-delta-down">{report.fallback.reason}</p>}

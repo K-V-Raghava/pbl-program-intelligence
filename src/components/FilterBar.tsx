@@ -56,7 +56,7 @@ export function FilterBar({ filter, options }: { filter: ReviewFilter; options: 
 
   return (
     <div className="z-20 -mx-4 lg:sticky lg:top-0 border-b border-line bg-page/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6" aria-busy={pending}>
-      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+      <div className={`grid grid-cols-2 items-end gap-3 transition-opacity sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] ${pending ? "opacity-60" : ""}`}>
         <Select
           label="Month"
           value={filter.month}
@@ -75,7 +75,7 @@ export function FilterBar({ filter, options }: { filter: ReviewFilter; options: 
           disabled={!filter.district}
           onChange={(b) => go({ ...filter, block: b || null })}
           options={[
-            ["", filter.district ? "All blocks" : "Pick a district first"],
+            ["", "All blocks"],
             ...blocks.map((b) => [b, b.replace(`${filter.district} - `, "")] as const),
           ]}
         />
@@ -91,19 +91,14 @@ export function FilterBar({ filter, options }: { filter: ReviewFilter; options: 
           onChange={(s) => go({ ...filter, subject: (s || null) as ReviewFilter["subject"] })}
           options={SUBJECT_OPTIONS}
         />
-        <div className="flex h-9 items-center gap-3">
-          <button
-            type="button"
-            disabled={isDefault}
-            onClick={() => go({ month: latest, district: null, block: null, grade: null, subject: null })}
-            className="h-9 rounded-lg px-3 text-sm font-medium text-accent-ink hover:bg-surface-2 disabled:text-muted disabled:hover:bg-transparent"
-          >
-            Reset
-          </button>
-          <span className={`text-xs text-muted transition-opacity ${pending ? "opacity-100" : "opacity-0"}`} role="status">
-            Updating…
-          </span>
-        </div>
+        <button
+          type="button"
+          disabled={isDefault}
+          onClick={() => go({ month: latest, district: null, block: null, grade: null, subject: null })}
+          className="h-9 justify-self-start rounded-lg px-3 text-sm font-medium text-accent-ink hover:bg-surface-2 disabled:text-muted disabled:hover:bg-transparent"
+        >
+          Reset
+        </button>
       </div>
     </div>
   );
