@@ -47,6 +47,12 @@ export const DECLINE_MIN_DROP = 0.02;
  */
 export const LOW_ATTENDANCE_CHECK = 0.2;
 
+/** Recommended actions: at most this many per month, due this many days after the monthly review. */
+export const MAX_ACTIONS = 5;
+export const ACTION_DUE_DAYS = { P1: 7, P2: 14, P3: 21 } as const;
+/** The monthly review is assumed to happen on this day of the following month. */
+export const REVIEW_DAY_OF_NEXT_MONTH = 5;
+
 /** Reported rates in the source files are rounded to 4 decimals; anything beyond this is a real mismatch. */
 export const RATE_TOLERANCE = 0.00005;
 

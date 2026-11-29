@@ -150,8 +150,13 @@ export const dataQualityIssues = sqliteTable(
 
 /* ---------- Application state (survives re-ingest) ---------- */
 
+/**
+ * Recommended actions. Text is regenerated from the rules each time; the row exists so that
+ * people's status changes persist. Keyed by a stable id (month:rule:scope).
+ */
 export const actions = sqliteTable("actions", {
   id: text("id").primaryKey(),
+  month: text("month").notNull(),
   ruleId: text("rule_id").notNull(),
   title: text("title").notNull(),
   detail: text("detail").notNull(),

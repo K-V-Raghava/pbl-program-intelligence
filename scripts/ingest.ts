@@ -8,6 +8,7 @@
  * A header mismatch in any file aborts the load and keeps the previous data: a reworded survey
  * must never land in the wrong columns. Individual bad rows are skipped and reported.
  */
+import { lt } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { createDb, DATABASE_URL } from "@/db/client";
 import * as t from "@/db/schema";
@@ -119,6 +120,8 @@ async function main() {
     for (const c of chunks(data.issues, 500)) {
       await tx.insert(t.dataQualityIssues).values(c.map((i) => ({ runId: run.id, ...i })));
     }
+    // Keep issue detail for the last few runs only; run metadata is kept as an audit trail.
+    await tx.delete(t.dataQualityIssues).where(lt(t.dataQualityIssues.runId, run.id - 4));
   });
   client.close();
 
